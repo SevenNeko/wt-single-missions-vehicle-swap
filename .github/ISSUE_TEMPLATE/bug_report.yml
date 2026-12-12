@@ -1,0 +1,64 @@
+name: 问题反馈
+description: 生成失败、界面异常、游戏里表现不对
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先确认：工具版本、数据包版本、任务名。能复现的步骤越具体，定位越快。
+        **不要**在这里贴账号信息。
+  - type: input
+    id: tool
+    attributes:
+      label: 工具版本
+      description: 界面顶部或 exe 文件名里的版本号
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: pack
+    attributes:
+      label: 数据包版本
+      description: 界面顶部「数据包：…」那一行
+      placeholder: 2026.12.04
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: 游戏目录类型
+      options:
+        - 正式客户端
+        - 带 .wtx 的整合版
+        - 没选游戏目录（只用内置数据包）
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 选任务「海峡之战」
+        2. 选载具「狂风 GR.1」+ 挂载 1000lb
+        3. 点生成
+        4. 游戏里进入任务后出现 …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果 / 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 界面底部日志或命令行输出
+      description: 有报错就贴完整一段；命令行可加 --json
+      render: text
+  - type: input
+    id: extra
+    attributes:
+      label: 任务名 / 生成的文件名（如适用）
+      placeholder: britain_channelbattles_tornado_gr1_1000lb_default_solo.blk

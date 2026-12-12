@@ -1,0 +1,37 @@
+name: 功能建议
+description: 想要的能力，或希望支持的机型 / 任务
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 想解决什么问题
+      description: 说场景，不用先说实现
+      placeholder: 想给某个任务同时生成三种挂载，逐个点太慢
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你设想的做法
+      placeholder: 加一个「批量生成」，勾选多个挂载一次出三份
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 影响范围
+      options:
+        - 界面交互
+        - 生成逻辑 / 文件名
+        - 数据包 / 新机型
+        - 打包 / 分发
+        - 文档
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 这不是「让未购买的载具可用」这类绕过授权的需求
+          required: true

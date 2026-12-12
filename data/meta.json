@@ -1,0 +1,15 @@
+{
+ "format": 2,
+ "pack_version": "2026.12.04",
+ "game_version": "2026-12-04 · 8MB",
+ "source": "",
+ "exported_at": "2026-12-12 11:28",
+ "tool_version": "1.0.0",
+ "missions": 130,
+ "vehicles": {
+  "armada": 1661
+ },
+ "loadouts": 1661,
+ "preset_source": "unit",
+ "bytes": 3694380
+}

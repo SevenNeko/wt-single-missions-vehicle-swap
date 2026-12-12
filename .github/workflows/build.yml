@@ -1,0 +1,52 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Unit and pack tests
+        run: python -m pytest
+      - name: GUI smoke
+        run: python app/swap_app.py --selftest
+
+  exe:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install build deps
+        run: python -m pip install pyinstaller zstandard
+      - name: Build exe
+        run: python build_exe.py
+      - name: Smoke test packaged cli
+        run: dist/替换器/wtswap-cli.exe --info
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe-${{ github.ref_name }}
+          path: dist/*.zip

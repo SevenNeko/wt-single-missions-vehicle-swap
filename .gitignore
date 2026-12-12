@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.venv-build/
+.pytest_cache/
+
+# 工具运行期产物（不属于源码）
+settings.json
+generated.json
+.cache/
+UserMissions/
+_check/
+*.tmp
+.wtswap-*.tmp
+
+# 本地文档：使用说明 / 制作过程 / 发布清单 只留本机，不进仓库
+docs/
+
+# 本地数据包副本：仓库里只保留内置那一份 data/
+data.new/
+.data.new/
+.data.old/
