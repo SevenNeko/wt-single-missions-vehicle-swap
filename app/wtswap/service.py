@@ -105,6 +105,13 @@ class BuildService:
 
             codec.put_str(units, "unit_class", model)
             codec.put_str(units, "weapons", weapons)
+            # applyAllMods 决定这架单位算不算「完全体」：yes 按全部改装已安装处理，
+            # no 就是白板（性能、可用挂载都按未改装算）。原单位（多为二战机）带着 no，
+            # 换型时按玩家选的那档统一改写。
+            codec.put_bool(units, "applyAllMods", request.fully_upgraded)
+            if request.fully_upgraded:
+                for mod in self._preset_mods(model, weapons, kind):
+                    codec.append_str(units, "modification", mod)
             for index in range(4):
                 if f"bulletsCount{index}" in units:
                     codec.put_int(units, f"bulletsCount{index}", 0)
@@ -138,6 +145,7 @@ class BuildService:
             display_label=picked_label or (short_label(weapons, model) if model else ""),
             wing_count=wing_count, split=split, copy_mode=copy_mode,
             locname=request.locname,
+            stock=bool(model) and not request.fully_upgraded,
         )
 
         metadata = section["mission_settings"][0]["mission"][0]
@@ -172,10 +180,85 @@ class BuildService:
             wingmen=wing_count if split else 0, copy=copy_mode,
             from_campaign=request.mission.startswith(CAMPAIGN_ROOT),
             mission_type="singleMission" if retyped else "",
-            written=write, exists=exists,
+            written=write, exists=exists, fully_upgraded=request.fully_upgraded,
         )
 
     # ---------- 生成清单 ----------
+    def generated(self) -> list[dict]:
+        """清单里的产物，附带「还在不在」「有没有被改过」的现场状态。"""
+        return [self._inspect(entry) for entry in self._manifest_entries()]
+
+    def clean_generated(self, outputs=None, *, keep_modified: bool = True) -> dict:
+        """按清单删产物＝还原。
+
+        只删清单里记过的文件，不猜后缀、不碰目录；被外部改过的默认留下
+        （`keep_modified=False` 才强制删）。文件已不在的条目顺带清掉。
+        """
+        targets = {str(Path(item)) for item in outputs} if outputs else None
+        removed: list[str] = []
+        skipped: list[str] = []
+        missing: list[str] = []
+        remaining: list[dict] = []
+        for entry in self._manifest_entries():
+            output = entry.get("output") or ""
+            if targets is not None and output not in targets:
+                remaining.append(entry)
+                continue
+            state = self._inspect(entry)
+            if not state["exists"]:
+                missing.append(output)
+                continue
+            if keep_modified and state["modified"]:
+                skipped.append(output)
+                remaining.append(entry)
+                continue
+            try:
+                Path(output).unlink()
+            except OSError:
+                skipped.append(output)
+                remaining.append(entry)
+                continue
+            removed.append(output)
+        self._save_manifest(remaining)
+        return {"removed": removed, "skipped": skipped, "missing": missing}
+
+    def _manifest_entries(self) -> list[dict]:
+        try:
+            data = json.loads(self._manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        entries = data.get("files") if isinstance(data, dict) else None
+        return [entry for entry in entries or [] if isinstance(entry, dict)]
+
+    def _inspect(self, entry: dict) -> dict:
+        output = Path(entry.get("output") or "")
+        exists = bool(str(output) and output.is_file())
+        digest = ""
+        if exists:
+            digest = hashlib.sha256(output.read_bytes()).hexdigest()
+        recorded = str(entry.get("sha256") or "")
+        return {**entry, "exists": exists, "sha256_now": digest,
+                "modified": bool(exists and recorded and digest != recorded)}
+
+    def _save_manifest(self, entries: list[dict]) -> None:
+        _atomic_write(self._manifest_path,
+                      json.dumps({"files": entries[-500:]}, ensure_ascii=False,
+                                 indent=1).encode("utf-8"))
+
+    def _preset_mods(self, model: str, weapons: str, kind: str) -> tuple[str, ...]:
+        """选中挂载需要的改装件。
+
+        挂点武器在机型定义里带 `reqModification`（如 A-10 的 `us_gbu_8`）；
+        任务里不写明这些改装，引擎就不会装挂点武器，玩家拿到一架空机。
+        """
+        target = (weapons or "").casefold()
+        if not target:
+            return ()
+        for row in self.loadouts(model, kind):
+            if row.name.casefold() == target:
+                return row.mods
+        return ()
+
     def _remember(self, destination: Path, request: BuildRequest, model: str,
                   weapons: str, split: bool, wing_count: int) -> None:
         """记录工具写过的文件，卸载/还原时按清单删除，不靠后缀猜。"""

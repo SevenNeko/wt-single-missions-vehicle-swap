@@ -68,6 +68,7 @@ class SwapApp(tk.Tk):
         top.pack(fill="x")
         self.pack_var = tk.StringVar(value="数据包：读取中…")
         ttk.Label(top, textvariable=self.pack_var, foreground="#0F6E56").pack(side="left")
+        ttk.Button(top, text="已生成文件", command=self._open_generated).pack(side="right", padx=(8, 0))
         ttk.Button(top, text="打开输出目录", command=self._open_output).pack(side="right", padx=(8, 0))
         ttk.Button(top, text="同步数据包", command=self._sync_pack).pack(side="right")
 
@@ -166,6 +167,10 @@ class SwapApp(tk.Tk):
         self.status_var = tk.StringVar(value="选左侧任务 → 右侧选载具 → 确认任务名 → 生成。")
         ttk.Label(actions, textvariable=self.status_var, foreground="#444441").pack(side="left")
         ttk.Button(actions, text="生成", command=self._generate).pack(side="right")
+        self.upgraded_var = tk.BooleanVar(
+            value=bool(self.settings.get("fully_upgraded", True)))
+        ttk.Checkbutton(actions, text="完全体（全部改装）", variable=self.upgraded_var,
+                        command=self._on_upgraded).pack(side="right", padx=(0, 12))
         self.wing_var = tk.StringVar(value=self.settings.get("wing") or WING_SPLIT)
         ttk.Radiobutton(actions, text="僚机一起换", variable=self.wing_var,
                         value=WING_KEEP, command=self._refresh_preview).pack(side="right", padx=(0, 10))
@@ -482,7 +487,13 @@ class SwapApp(tk.Tk):
         return BuildRequest(
             mission=mission.path, vehicle=vehicle.model if vehicle else None,
             preset=self._picked_preset(), wing=self.wing_var.get(),
-            locname=locname, out_dir=out_dir, overwrite=overwrite)
+            locname=locname, out_dir=out_dir, overwrite=overwrite,
+            fully_upgraded=bool(self.upgraded_var.get()))
+
+    def _on_upgraded(self) -> None:
+        self.settings["fully_upgraded"] = bool(self.upgraded_var.get())
+        paths.save_settings(self.settings)
+        self._refresh_preview()
 
     def _refresh_preview(self, *, reset_name: bool = False) -> None:
         if not self.service:
@@ -576,6 +587,7 @@ class SwapApp(tk.Tk):
             self._append(f"[生成] {result.original_model} → {result.model}  {wing_note}")
             self._append(f"       挂载：{result.weapons}"
                          f"（{'自定义' if result.custom_loadout else '默认'}）")
+            self._append(f"       状态：{'完全体（全部改装）' if result.fully_upgraded else '白板（无改装）'}")
             self._append(f"       显示名：{result.display}")
         if result.mission_type:
             self._append("       任务类型：campaign → singleMission")
@@ -587,6 +599,85 @@ class SwapApp(tk.Tk):
         self.log.insert("end", message.rstrip() + "\n")
         self.log.see("end")
         self.log.configure(state="disabled")
+
+    # ---------------- 生成清单（还原） ----------------
+    def _open_generated(self) -> None:
+        """列出工具产出过的 .blk：删掉它们就等于还原，游戏本体从没被改过。"""
+        if self.service is None:
+            messagebox.showerror("数据包未就绪", "先同步或载入数据包再看生成清单。")
+            return
+        window = tk.Toplevel(self)
+        window.title("已生成的文件（删除即还原）")
+        window.geometry("900x460")
+        window.transient(self)
+
+        head = ttk.Frame(window, padding=(10, 8, 10, 4))
+        head.pack(fill="x")
+        note = tk.StringVar(value="只列本工具写过的文件；被外部改过的默认保留。")
+        ttk.Label(head, textvariable=note, foreground="#55534E").pack(side="left")
+
+        wrap = ttk.Frame(window, padding=(10, 0, 10, 6))
+        wrap.pack(fill="both", expand=True)
+        tree = ttk.Treeview(wrap, columns=("state", "time", "model", "output"),
+                            show="headings", selectmode="extended")
+        for key, title, width in (("state", "状态", 70), ("time", "生成时间", 150),
+                                  ("model", "机型", 170), ("output", "文件", 470)):
+            tree.heading(key, text=title)
+            tree.column(key, width=width, anchor="w")
+        bar = ttk.Scrollbar(wrap, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=bar.set)
+        tree.pack(side="left", fill="both", expand=True)
+        bar.pack(side="right", fill="y")
+        tree.tag_configure("gone", foreground="#9A9A94")
+
+        rows: dict[str, str] = {}
+
+        def reload_rows() -> None:
+            tree.delete(*tree.get_children())
+            rows.clear()
+            items = self.service.generated()
+            for index, row in enumerate(items):
+                state = ("缺失" if not row["exists"]
+                         else ("已改动" if row["modified"] else "完好"))
+                iid = f"g{index}"
+                rows[iid] = str(row.get("output") or "")
+                tree.insert("", "end", iid=iid, tags=("gone",) if state == "缺失" else (),
+                            values=(state, row.get("created_at", ""),
+                                    row.get("model", ""), row.get("output", "")))
+            note.set(f"共 {len(items)} 条；完好＝与生成时 sha256 一致。")
+
+        def delete(selected: list[str]) -> None:
+            targets = [rows[iid] for iid in selected if iid in rows]
+            if not targets:
+                messagebox.showinfo("没选文件", "先在列表里选中要删除的行。", parent=window)
+                return
+            if not messagebox.askyesno(
+                    "确认删除", f"删除 {len(targets)} 个文件？\n"
+                                "删掉就等于还原，游戏里的原任务不受影响。", parent=window):
+                return
+            result = self.service.clean_generated(targets)
+            self._append(f"[还原] 删除 {len(result['removed'])} 个，"
+                        f"保留 {len(result['skipped'])} 个")
+            reload_rows()
+
+        def delete_all() -> None:
+            if not messagebox.askyesno(
+                    "确认删除全部", "删除清单里所有仍存在的文件？\n"
+                                   "被外部改过的会保留。", parent=window):
+                return
+            result = self.service.clean_generated()
+            self._append(f"[还原] 删除 {len(result['removed'])} 个，"
+                        f"保留 {len(result['skipped'])} 个")
+            reload_rows()
+
+        foot = ttk.Frame(window, padding=(10, 0, 10, 10))
+        foot.pack(fill="x")
+        ttk.Button(foot, text="关闭", command=window.destroy).pack(side="right")
+        ttk.Button(foot, text="删除全部", command=delete_all).pack(side="right", padx=(0, 8))
+        ttk.Button(foot, text="删除选中",
+                   command=lambda: delete(list(tree.selection()))).pack(side="right", padx=(0, 8))
+        ttk.Button(foot, text="刷新", command=reload_rows).pack(side="right")
+        reload_rows()
 
     # ---------------- 演示（截图用） ----------------
     def demo(self) -> None:

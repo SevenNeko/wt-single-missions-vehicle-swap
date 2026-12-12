@@ -15,7 +15,7 @@ from ..errors import NoPlayerSlot, PackFormatMismatch
 from ..l10n import DictL10n
 from ..models import KIND_AIR, Loadout, MissionRow, SourceInfo, Vehicle
 
-PACK_FORMAT = 2
+PACK_FORMAT = 3
 
 
 class SnapshotSource:
@@ -49,7 +49,7 @@ class SnapshotSource:
         self._loadouts = {
             key: [Loadout(row["name"], row.get("label") or row["name"],
                           tuple(row.get("slots") or ()), bool(row.get("default")),
-                          row.get("blk", ""))
+                          row.get("blk", ""), tuple(row.get("mods") or ()))
                   for row in rows]
             for key, rows in raw_loadouts.items()
         }
@@ -68,6 +68,7 @@ class SnapshotSource:
             vehicles={kind: len(rows) for kind, rows in self._vehicles.items()},
             loadouts=int(self._meta.get("loadouts") or 0),
             total_bytes=int(self._meta.get("bytes") or 0), mode="snapshot",
+            pack_format=PACK_FORMAT,
         )
 
     def missions(self, *, include_ground: bool = False) -> list[MissionRow]:

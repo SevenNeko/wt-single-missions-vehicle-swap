@@ -18,7 +18,7 @@ from blk.binary import NamesFile, serialize_fat  # noqa: E402
 from blk.binary.error import ComposeError  # noqa: E402
 from blk.text import serialize  # noqa: E402
 from blk.text.dialect import StrictDialect  # noqa: E402
-from blk.types import Int, Name, Str  # noqa: E402
+from blk.types import Bool, Int, Name, Str  # noqa: E402
 
 _NAME_BYTES = ct.Prefixed(ct.VarInt, ct.GreedyBytes).compile()
 
@@ -136,6 +136,20 @@ def put_int(section, name: str, value: int) -> None:
     put(section, name, Int(value))
 
 
+def put_bool(section, name: str, value: bool) -> None:
+    put(section, name, Bool(1 if value else 0))
+
+
+def append_str(section, name: str, value: str) -> None:
+    """追加一个同名键：BLK 允许重复键，`modification:t=` 这类就是多条。"""
+    if not value:
+        return
+    existing = {str(item) for item in section[name]} if name in section else set()
+    if value in existing:
+        return
+    section.append(Name.of(name), Str(value))
+
+
 def unique_name(group, stem: str) -> str:
     existing = {str(first(unit, "name") or "") for unit in group}
     if stem not in existing:
@@ -148,4 +162,6 @@ def unique_name(group, stem: str) -> str:
 
 
 __all__ = ["decode_archive", "section_from_fat", "to_fat_bytes", "to_text", "pairs",
-           "first", "as_int", "put", "put_str", "put_int", "unique_name", "ComposeError"]
+           "first", "as_int", "put", "put_str", "put_int", "put_bool", "append_str",
+           "unique_name",
+           "ComposeError"]

@@ -25,6 +25,7 @@ class SourceInfo:
     loadouts: int = 0
     total_bytes: int = 0
     mode: str = "snapshot"
+    pack_format: int = 0
 
     def to_dict(self) -> dict:
         return {
@@ -37,7 +38,7 @@ class SourceInfo:
             "vehicles": dict(self.vehicles),
             "loadouts": self.loadouts,
             "bytes": self.total_bytes,
-            "format": 2,
+            "format": self.pack_format,
         }
 
 
@@ -90,10 +91,13 @@ class Loadout:
     slots: tuple[str, ...] = ()
     default: bool = False
     blk: str = ""
+    # 这套挂载用到的挂点武器分别需要哪个改装件（reqModification）。
+    # 任务里不写这些改装，模型就不会给玩家装上挂点武器（A-10 一类尤其明显）。
+    mods: tuple[str, ...] = ()
 
     def to_dict(self) -> dict:
         return {"name": self.name, "label": self.label, "slots": list(self.slots),
-                "default": self.default, "blk": self.blk}
+                "default": self.default, "blk": self.blk, "mods": list(self.mods)}
 
 
 @dataclass(frozen=True)
@@ -106,6 +110,9 @@ class BuildRequest:
     out_dir: Path | None = None
     allow_unknown: bool = False
     overwrite: bool = False
+    # 完全体：任务里的这架单位按「全部改装已安装」处理（applyAllMods）。
+    # 关掉就是白板，性能与可挂载内容都按未改装算。
+    fully_upgraded: bool = True
 
 
 @dataclass(frozen=True)
@@ -128,6 +135,7 @@ class BuildResult:
     mission_type: str
     written: bool = True
     exists: bool = False
+    fully_upgraded: bool = True
 
     def to_dict(self) -> dict:
         """字段名与 1.2.0 的 CLI JSON 完全一致，老脚本不需要改。"""
@@ -149,4 +157,5 @@ class BuildResult:
             "copy": self.copy,
             "from_campaign": self.from_campaign,
             "mission_type": self.mission_type,
+            "fully_upgraded": self.fully_upgraded,
         }

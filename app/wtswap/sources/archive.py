@@ -46,6 +46,7 @@ class ArchiveSource:
         self._scan: dict[str, str] | None = None
         self._rows: list[MissionRow] | None = None
         self._preset_cache: dict[str, tuple[list[str], str]] = {}
+        self._slot_cache: dict[str, dict[int, dict[str, str]]] = {}
         self.lang = ArchiveL10n(found)
         self.pack_version, self.game_version = pack_stamp(found, MIS_VROMFS)
 
@@ -226,8 +227,9 @@ class ArchiveSource:
         if default and default.casefold() not in {row.name.casefold() for row in rows}:
             rows.insert(0, Loadout(default, short_label(default, model)))
         rows = [Loadout(row.name, row.label,
-                        tuple(self._preset_slots(row.blk)),
-                        row.name.casefold() == default.casefold(), row.blk)
+                        tuple(self._preset_slots(row.blk, model)),
+                        row.name.casefold() == default.casefold(), row.blk,
+                        tuple(self._preset_mods(model, row.blk)))
                 for row in rows]
         rows.sort(key=lambda row: (not row.default, row.name.casefold()))
         prefix = common_token_prefix([row.name for row in rows])
@@ -238,12 +240,12 @@ class ArchiveSource:
                     parts = tokens(row.name)
                     if len(parts) > prefix:
                         row = Loadout(row.name, "_".join(parts[prefix:]), row.slots,
-                                      row.default, row.blk)
+                                      row.default, row.blk, row.mods)
                 fixed.append(row)
             rows = fixed
         return rows
 
-    def _preset_slots(self, blk: str) -> list[str]:
+    def _preset_slots(self, blk: str, model: str = "") -> list[str]:
         if not blk:
             return []
         try:
@@ -252,12 +254,66 @@ class ArchiveSource:
             return []
         if section is None:
             return []
-        result: list[str] = []
+        return [str(preset) for preset, _slot in self._preset_weapons(section)]
+
+    def _preset_weapons(self, section) -> list[tuple[str, int]]:
+        """预设文件正文：一串 `Weapon{ slot:i=N preset:t="..." }`。"""
+        result: list[tuple[str, int]] = []
         for _key, block in codec.pairs(section):
             preset = codec.first(block, "preset")
-            if preset:
-                result.append(str(preset))
+            if not preset:
+                continue
+            result.append((str(preset), codec.as_int(codec.first(block, "slot"))))
         return result
+
+    def _slot_table(self, model: str) -> dict[int, dict[str, str]]:
+        """机型挂点表：slot 序号 → {武器预设名: 需要的改装件}。
+
+        挂点武器在 `WeaponSlots.WeaponSlot.WeaponPreset` 上带 `reqModification`；
+        不装这个改装件，任务里就不会给玩家挂上这门武器。结果按机型缓存。
+        """
+        key = model.casefold()
+        cached = self._slot_cache.get(key)
+        if cached is not None:
+            return cached
+        table: dict[int, dict[str, str]] = {}
+        section = self._aces_blk(f"{FLIGHTMODEL_ROOT}{model}.blk")
+        slots_node = None
+        if section is not None and "WeaponSlots" in section:
+            slots_node = codec.first(section, "WeaponSlots")
+        if slots_node is not None:
+            for name, slot in codec.pairs(slots_node):
+                if str(name) != "WeaponSlot":
+                    continue
+                index = codec.as_int(codec.first(slot, "index"))
+                weapons = table.setdefault(index, {})
+                for child_name, preset in codec.pairs(slot):
+                    if str(child_name) != "WeaponPreset":
+                        continue
+                    preset_name = codec.first(preset, "name")
+                    if not preset_name:
+                        continue
+                    weapons[str(preset_name)] = str(codec.first(preset, "reqModification") or "")
+        self._slot_cache[key] = table
+        return table
+
+    def _preset_mods(self, model: str, blk: str) -> list[str]:
+        """这套挂载需要的改装件：按 (挂点, 武器) 反查 reqModification。"""
+        if not blk:
+            return []
+        try:
+            section = self._aces_blk(blk)
+        except Exception:
+            return []
+        if section is None:
+            return []
+        table = self._slot_table(model)
+        found: list[str] = []
+        for preset_name, slot in self._preset_weapons(section):
+            mod = (table.get(slot) or {}).get(preset_name, "")
+            if mod and mod not in found:
+                found.append(mod)
+        return found
 
     def default_preset(self, model: str, kind: str = KIND_AIR) -> str:
         if kind != KIND_AIR:

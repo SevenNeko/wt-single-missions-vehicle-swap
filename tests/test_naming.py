@@ -48,3 +48,21 @@ def test_copy_mode():
 def test_custom_locname_wins():
     _name, display, _ = _names(locname="我的任务")
     assert display == "我的任务"
+
+
+def test_stock_marks_display_only():
+    """白板只加在显示名上，文件名仍按原规则。"""
+    name, display, _ = _names(stock=True)
+    assert name == "britain_channelbattles_tornado_gr1_1000lb_default_solo"
+    assert display == "海峡之战 · 狂风 GR.1（僚机原机 · 1000lb · 白板）"
+
+
+def test_stock_without_loadout_tag():
+    _name, display, _ = _names(weapons="tornado_gr1_default", wing_count=0,
+                               split=False, stock=True)
+    assert display == "海峡之战 · 狂风 GR.1（白板）"
+
+
+def test_stock_keeps_custom_locname():
+    _name, display, _ = _names(locname="我的任务", stock=True)
+    assert display == "我的任务"
