@@ -19,6 +19,8 @@ class SourceInfo:
     label: str
     pack_version: str = ""
     game_version: str = ""
+    version_name: str = ""
+    version_number: str = ""
     exported_at: str = ""
     missions: int = 0
     vehicles: dict[str, int] = field(default_factory=dict)
@@ -27,12 +29,21 @@ class SourceInfo:
     mode: str = "snapshot"
     pack_format: int = 0
 
+    @property
+    def version_text(self) -> str:
+        """界面显示用：`版本名 版本号`；旧数据包没有版本字段时退回 pack_version。"""
+        text = " ".join(part for part in (self.version_name.strip(),
+                                          self.version_number.strip()) if part)
+        return text or self.pack_version
+
     def to_dict(self) -> dict:
         return {
             "mode": self.mode,
             "source_label": self.label,
             "pack_version": self.pack_version,
             "game_version": self.game_version,
+            "version_name": self.version_name,
+            "version_number": self.version_number,
             "exported_at": self.exported_at,
             "missions": self.missions,
             "vehicles": dict(self.vehicles),

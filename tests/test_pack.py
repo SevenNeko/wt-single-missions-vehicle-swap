@@ -12,13 +12,13 @@ def test_meta_contract(data_dir):
     assert meta["pack_version"]
     assert meta["preset_source"] == "unit"
     assert meta["missions"] == 130
-    assert meta["vehicles"] == {KIND_AIR: 1661}
-    assert meta["loadouts"] == 1661
+    assert meta["vehicles"] == {KIND_AIR: 1680}
+    assert meta["loadouts"] == 1680
 
 
 def test_every_vehicle_has_loadouts(source):
     vehicles = source.vehicles()
-    assert len(vehicles) == 1661
+    assert len(vehicles) == 1680
     for vehicle in vehicles:
         rows = source.loadouts(vehicle.model)
         assert rows, vehicle.model

@@ -1,15 +1,17 @@
 {
  "format": 3,
- "pack_version": "2026.12.04",
- "game_version": "2026-12-04 · 8MB",
+ "pack_version": "2026.12.17",
+ "game_version": "2026-12-17 · 8MB",
+ "version_name": "幽灵 35",
+ "version_number": "2.63.0.13",
  "source": "",
- "exported_at": "2026-12-12 14:50",
- "tool_version": "1.0.0",
+ "exported_at": "2026-12-17 08:50",
+ "tool_version": "1.0.2",
  "missions": 130,
  "vehicles": {
-  "armada": 1661
+  "armada": 1680
  },
- "loadouts": 1661,
+ "loadouts": 1680,
  "preset_source": "unit",
- "bytes": 3953447
+ "bytes": 4121757
 }

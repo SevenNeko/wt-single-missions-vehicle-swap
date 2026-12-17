@@ -15,6 +15,7 @@ from ..blkio import codec, has_zstandard
 from ..domain.loadouts import common_token_prefix, is_placeholder, short_label, tokens
 from ..domain.player_slot import find_player_slot
 from ..errors import ArchiveUnavailable, NoPlayerSlot
+from ..gamever import read_game_version, version_name as lookup_version_name
 from ..l10n import ArchiveL10n
 from ..models import KIND_AIR, Loadout, MissionRow, SourceInfo, Vehicle
 from .snapshot import pack_stamp
@@ -49,6 +50,8 @@ class ArchiveSource:
         self._slot_cache: dict[str, dict[int, dict[str, str]]] = {}
         self.lang = ArchiveL10n(found)
         self.pack_version, self.game_version = pack_stamp(found, MIS_VROMFS)
+        self.version_number = read_game_version(found)
+        self.version_name = lookup_version_name(self.version_number)
 
     # ---------- 归档 ----------
     def _open(self, name: str):
@@ -80,7 +83,8 @@ class ArchiveSource:
             vehicles = {KIND_AIR: len(self._scan)}
         return SourceInfo(
             kind=self.kind, label=self.label, pack_version=self.pack_version,
-            game_version=self.game_version,
+            game_version=self.game_version, version_name=self.version_name,
+            version_number=self.version_number,
             exported_at=datetime.now().strftime("%Y-%m-%d %H:%M"),
             missions=len(self.missions()),
             vehicles=vehicles,

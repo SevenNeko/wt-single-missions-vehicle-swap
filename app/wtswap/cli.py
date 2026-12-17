@@ -39,6 +39,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--info", action="store_true", help="显示当前数据源")
     parser.add_argument("--export-snapshot", nargs="?", const="", default=None,
                         metavar="OUT", help="从游戏目录重新生成数据包")
+    parser.add_argument("--version-name",
+                        help="写进数据包的大版本中文名（默认按版本号查对照表）")
     parser.add_argument("--list", action="store_true", help="列出所有单机任务")
     parser.add_argument("--include-ground", action="store_true",
                         help="列表里包含坦克/舰船任务（默认排除）")
@@ -76,7 +78,8 @@ def main(argv: list[str] | None = None) -> int:
 
             target = Path(args.export_snapshot) if args.export_snapshot else paths.default_data_dir()
             meta = export_pack(args.root, target,
-                               log=lambda message: print(message, file=sys.stderr, flush=True))
+                               log=lambda message: print(message, file=sys.stderr, flush=True),
+                               version_name=args.version_name or "")
             _emit(meta)
             return 0
 

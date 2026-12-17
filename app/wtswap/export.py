@@ -17,12 +17,14 @@ from pathlib import Path
 from . import __version__
 from .blkio import codec
 from .errors import ExportFailed
+from .gamever import read_game_version, version_name as lookup_version_name
 from .models import KIND_AIR
 from .sources.archive import ArchiveSource
 from .sources.snapshot import PACK_FORMAT, pack_stamp
 
 
-def export_pack(root: Path | None, out_dir: Path, *, log=None) -> dict:
+def export_pack(root: Path | None, out_dir: Path, *, log=None,
+                version_name: str = "") -> dict:
     say = log or (lambda _message: None)
     try:
         source = ArchiveSource(Path(root) if root else Path())
@@ -72,10 +74,14 @@ def export_pack(root: Path | None, out_dir: Path, *, log=None) -> dict:
 
     total = sum(item.stat().st_size for item in staging.rglob("*") if item.is_file())
     pack_version, game_version = pack_stamp(source.root)
+    number = read_game_version(source.root)
+    name = version_name.strip() or lookup_version_name(number)
     meta = {
         "format": PACK_FORMAT,
         "pack_version": pack_version,
         "game_version": game_version,
+        "version_name": name,
+        "version_number": number,
         "source": "",
         "exported_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "tool_version": __version__,

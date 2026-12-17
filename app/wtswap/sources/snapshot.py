@@ -36,7 +36,10 @@ class SnapshotSource:
             )
         self.pack_version = str(self._meta.get("pack_version") or "未标注")
         self.game_version = str(self._meta.get("game_version") or "")
-        self.label = f"内置数据包 {self.pack_version}"
+        self.version_name = str(self._meta.get("version_name") or "")
+        self.version_number = str(self._meta.get("version_number") or "")
+        version = " ".join(part for part in (self.version_name, self.version_number) if part)
+        self.label = f"内置数据 {version or self.pack_version}"
         self._missions = [MissionRow.from_dict(row) for row in json.loads(
             (self.data_dir / "missions.json").read_text(encoding="utf-8"))]
         vehicles = json.loads((self.data_dir / "vehicles.json").read_text(encoding="utf-8"))
@@ -62,7 +65,8 @@ class SnapshotSource:
     def info(self) -> SourceInfo:
         return SourceInfo(
             kind=self.kind, label=self.label, pack_version=self.pack_version,
-            game_version=self.game_version,
+            game_version=self.game_version, version_name=self.version_name,
+            version_number=self.version_number,
             exported_at=str(self._meta.get("exported_at") or ""),
             missions=len([row for row in self._missions if row.kind == KIND_AIR]),
             vehicles={kind: len(rows) for kind, rows in self._vehicles.items()},

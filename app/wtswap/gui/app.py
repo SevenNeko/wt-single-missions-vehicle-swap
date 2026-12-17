@@ -66,7 +66,7 @@ class SwapApp(tk.Tk):
     def _build_ui(self) -> None:
         top = ttk.Frame(self, padding=(12, 10, 12, 4))
         top.pack(fill="x")
-        self.pack_var = tk.StringVar(value="数据包：读取中…")
+        self.pack_var = tk.StringVar(value="数据：读取中…")
         ttk.Label(top, textvariable=self.pack_var, foreground="#0F6E56").pack(side="left")
         ttk.Button(top, text="已生成文件", command=self._open_generated).pack(side="right", padx=(8, 0))
         ttk.Button(top, text="打开输出目录", command=self._open_output).pack(side="right", padx=(8, 0))
@@ -191,7 +191,7 @@ class SwapApp(tk.Tk):
         self._on_out_mode()
         data = paths.find_data_dir()
         if data is None:
-            self.pack_var.set("数据包：缺失")
+            self.pack_var.set("数据：缺失")
             self._append("首次使用：先点右上角「同步数据包」，选择游戏目录生成一份。")
             return
         self._load_data(data)
@@ -205,18 +205,18 @@ class SwapApp(tk.Tk):
             info = self.service.source.info()
             self.missions = self.service.missions()
         except SwapError as error:
-            self.pack_var.set("数据包不可用")
+            self.pack_var.set("数据：不可用")
             self._append(f"{error.title}：{error.message}")
             if error.detail:
                 self._append(f"   {error.detail}")
             return
         except Exception:
-            self.pack_var.set("数据包读取失败")
+            self.pack_var.set("数据：读取失败")
             self._append(traceback.format_exc())
             return
-        self.pack_var.set(f"数据包：{info.pack_version}"
+        self.pack_var.set(f"数据：{info.version_text}"
                           f"（{info.missions} 任务 · {info.vehicles.get(KIND_AIR, 0)} 载具）")
-        self._append(f"[数据包] {self.data_dir}")
+        self._append(f"[数据] {self.data_dir}")
         self._fill_missions()
 
     # ---------------- 游戏目录 / 输出 ----------------
@@ -370,7 +370,11 @@ class SwapApp(tk.Tk):
             self._load_data(data)
         self.status_var.set("数据包已更新。")
         if meta:
-            self._append(f"[完成] 数据包 {meta.get('pack_version')}｜"
+            version = " ".join(part for part in (
+                str(meta.get("version_name") or "").strip(),
+                str(meta.get("version_number") or "").strip()) if part)
+            version = version or str(meta.get("pack_version") or "")
+            self._append(f"[完成] 数据：{version}｜"
                          f"{meta.get('missions')} 任务｜"
                          f"{meta.get('bytes', 0) / 1024 / 1024:.1f}MB")
 
